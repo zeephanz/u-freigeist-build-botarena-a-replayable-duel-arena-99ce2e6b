@@ -1,13 +1,51 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ledgerclash — BotArena: replayable sealed-bid duels</title>
-<link rel="stylesheet" href="src/style.css">
-</head>
-<body>
-<div id="app"></div>
-<script type="module" src="src/arena-ui.js"></script>
-</body>
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BotArena Verdict — sealed-bid duels, replayed move by move</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;background:#0b1020;color:#eef2ff}
+a{color:#7dd3fc}button,select,input{font:inherit}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 26px 10px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+h1{margin:0;font-size:38px;letter-spacing:-.5px}h1 .amber{color:#fbbf24}h1 .teal{color:#2dd4bf}
+.sub{color:#a5b4fc;font-size:17px;margin-top:2px}
+.seedbox{text-align:right;background:#141b36;border:2px solid #fbbf24;border-radius:14px;padding:8px 16px}
+.seedbox .lab{font-size:13px;letter-spacing:2px;color:#fbbf24;font-weight:700}
+.seedbox .val{font-size:46px;font-weight:900;line-height:1.05;font-variant-numeric:tabular-nums}
+nav{display:flex;gap:8px;margin:10px 0}
+nav button{background:#141b36;color:#c7d2fe;border:1px solid #2b3560;border-radius:999px;padding:9px 18px;font-weight:700;cursor:pointer}
+nav button.on{background:#fbbf24;color:#111827;border-color:#fbbf24}
+.card{background:#121935;border:1px solid #26305c;border-radius:18px;padding:12px 18px}
+.grid{display:grid;grid-template-columns:1fr 340px 1fr;gap:16px;align-items:stretch}
+.bot{border-radius:18px;padding:16px 20px;border:2px solid}
+.bot.a{background:#0f2a2a;border-color:#2dd4bf}.bot.b{background:#2a1f0f;border-color:#fbbf24}
+.bot h2{margin:0;font-size:32px}.bot .tag{color:#c7d2fe;font-size:15px;min-height:38px}
+.big{font-size:52px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.lab{font-size:13px;letter-spacing:2px;font-weight:800;color:#93c5fd;text-transform:uppercase}
+.bar{height:16px;background:#1e293b;border-radius:99px;overflow:hidden;margin:6px 0 10px}
+.bar i{display:block;height:100%}.a .bar i{background:#2dd4bf}.b .bar i{background:#fbbf24}
+.order{text-align:center}.order .big{color:#fff}
+.why{background:#172554;border:1px solid #2563eb;border-radius:14px;padding:12px 16px;font-size:21px;font-weight:800;text-align:center;margin-top:12px}
+.why small{display:block;font-weight:600;color:#bfdbfe;font-size:15px;margin-top:3px}
+.strip{display:grid;grid-template-columns:repeat(30,1fr);gap:3px;margin-top:12px}
+.strip i{height:26px;border-radius:5px;background:#1e293b;display:flex;align-items:center;justify-content:center;font-size:11px;font-style:normal;color:#94a3b8}
+.strip i.wa{background:#134e4a;color:#5eead4}.strip i.wb{background:#451a03;color:#fcd34d}
+.strip i.cur{outline:3px solid #fff;color:#fff;font-weight:900}
+.rules{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.rules span{background:#141b36;border:1px solid #2b3560;border-radius:999px;padding:7px 13px;font-weight:700;font-size:15px}
+.rules b{color:#fbbf24}
+.controls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.controls button,.controls select,.controls input{background:#1e293b;color:#fff;border:1px solid #475569;border-radius:10px;padding:9px 14px;font-weight:700}
+.controls button{cursor:pointer}.controls input{width:110px}
+table{width:100%;border-collapse:collapse;font-size:21px}
+th,td{padding:10px 12px;border-bottom:1px solid #26305c;text-align:right;font-variant-numeric:tabular-nums}
+th{color:#93c5fd;font-size:14px;letter-spacing:1.5px;text-transform:uppercase}
+td:first-child,th:first-child{text-align:left;font-weight:900}
+tr.first td{background:#172554}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+pre{background:#020617;border:1px solid #26305c;border-radius:12px;padding:12px;font-size:14.5px;line-height:1.45;overflow:auto;margin:8px 0}
+.check{font-size:19px;line-height:1.65}.check b{color:#2dd4bf}.check .no{color:#f87171;font-weight:800}
+.delta{font-size:54px;font-weight:900;color:#2dd4bf}
+textarea{width:100%;height:74px;background:#020617;color:#a5f3fc;border:1px solid #26305c;border-radius:10px;padding:8px;font-size:12px}
+footer{color:#818cf8;font-size:14px;margin-top:10px;display:flex;justify-content:space-between}
+</style></head><body><div class="wrap" id="app"></div>
+<script type="module" src="./arena-ui.js"></script></body></html>
