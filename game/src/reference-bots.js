@@ -1,77 +1,70 @@
-// reference-bots.js — six deterministic built-in bots, two of them versions of
-// one idea so the version lab has a real before/after to compare.
-// A bot is {id, name, tagline, color, bid(visibleState) -> integer bid | null}.
-// visibleState: {seed, leg, seat, index, ordersLeft, size, ceiling, cost,
-// capacity, random} — the rival's bid and capacity are never in it.
+// Built-in reference bots. BOT INTERFACE: a bot is { name, blurb, bid(state, ctx) } where
+// state = { order:{n,size,ceiling}, orderIndex, ordersLeft, seat, capacityLeft, score, history }
+// and bid() returns a whole-number bid or null to pass. Deterministic: no clock, no Math.random.
+import { COST_PER_UNIT, hashSeed, mulberry32 } from './duel-engine.js';
 
-const clampBid = (want, s) => {
-  const bid = Math.round(want);
-  if (s.capacity < s.size || bid <= s.cost || bid > s.ceiling) return null;
-  return bid;
+const cost = s => COST_PER_UNIT * s.order.size;
+const clampBid = (s, bid) => bid > s.order.ceiling ? null : Math.max(cost(s) + 1, Math.round(bid));
+const canCarry = s => s.capacityLeft >= s.order.size && s.order.ceiling > cost(s);
+
+export const sprintBot = { // bids low to win volume: cost + 1, takes everything it can carry
+  name: 'Sprint', blurb: 'Volume: bids cost + 1 on every order it can carry.',
+  bid(s) { return canCarry(s) ? cost(s) + 1 : null; },
 };
-// Best profit one capacity unit can earn on this order, if won at the ceiling.
-const headroomPerUnit = (s) => (s.ceiling - s.cost) / s.size;
-
-export const Sprint = {
-  id: "sprint", name: "SPRINT", color: "#e4572e",
-  tagline: "Bids cost+1, wins volume, starves late",
-  bid(s) { return clampBid(s.cost + 1, s); },
-};
-
-export const Marge = {
-  id: "marge", name: "MARGE", color: "#7c4dbd",
-  tagline: "Holds out for 70% of the ceiling or walks",
+export const margeBot = { // bids for margin: keeps ~65% of the headroom, skips thin orders
+  name: 'Marge', blurb: 'Margin: bids cost + 65% of headroom, passes when headroom < 3.',
   bid(s) {
-    if (headroomPerUnit(s) < 1.2) return null;
-    return clampBid(Math.max(s.cost + 2, s.ceiling * 0.7), s);
+    if (!canCarry(s)) return null;
+    const head = s.order.ceiling - cost(s);
+    return head < 3 ? null : clampBid(s, cost(s) + Math.ceil(head * 0.65));
   },
 };
-
-export const TaktikV1 = {
-  id: "taktik-v1", name: "TAKTIK v1", color: "#1d7874",
-  tagline: "Capacity-aware: shades the bid as capacity thins",
+export function shadowPricePerUnit(s) { // what one capacity unit is worth later: scarce early, cheap late
+  const pressure = s.capacityLeft / Math.max(1, s.ordersLeft); // units per remaining order
+  const late = 1 - s.ordersLeft / 30;
+  return Math.max(0.35, 2.6 * (1 - Math.min(1, pressure / 2.4)) * (1 - late * 0.75));
+}
+export const orakelBot = { // shadow-price bot: only wins orders paying above capacity's future value
+  name: 'Orakel', blurb: 'Shadow price: bids cost + size × λ(capacity, orders left); passes below λ.',
   bid(s) {
-    const pressure = s.capacity / (s.ordersLeft * 3); // capacity vs expected remaining demand
-    const share = pressure > 0.55 ? 0.32 : pressure > 0.3 ? 0.5 : 0.72;
-    return clampBid(s.cost + (s.ceiling - s.cost) * share, s);
+    if (!canCarry(s)) return null;
+    const need = Math.ceil(s.order.size * shadowPricePerUnit(s));
+    return clampBid(s, cost(s) + Math.max(1, need));
   },
 };
-
-export const TaktikV2 = {
-  id: "taktik-v2", name: "TAKTIK v2", color: "#0e9594",
-  tagline: "v1 + value-density gate: skips thin orders, pounces on fat ones",
+export const taktikBot = { // adapts to remaining capacity and orders left, spends down late
+  name: 'Taktik', blurb: 'Adaptive: margin target falls as orders run out; hoards capacity early.',
   bid(s) {
-    const density = headroomPerUnit(s);
-    const pressure = s.capacity / (s.ordersLeft * 3);
-    if (density < 0.7 && s.ordersLeft > 6) return null;      // don't burn capacity on crumbs
-    if (s.size >= 4 && density < 1.6 && pressure < 0.4) return null; // big + thin + scarce = pass
-    let share = pressure > 0.55 ? 0.48 : pressure > 0.3 ? 0.66 : 0.78;
-    if (density > 3) share += 0.1;                           // fat order: rivals pass or price high — take the margin, stay under a margin bot
-    if (s.ordersLeft <= 4 && s.capacity >= s.size) share = Math.min(share, 0.4); // spend it or lose it
-    return clampBid(s.cost + (s.ceiling - s.cost) * share, s);
+    if (!canCarry(s)) return null;
+    const head = s.order.ceiling - cost(s);
+    const scarcity = s.capacityLeft < s.ordersLeft * 0.8 ? 0.55 : 0.3;
+    const late = s.ordersLeft <= 6 ? 0.12 : 0;
+    const frac = Math.max(0.08, scarcity - late);
+    if (s.ordersLeft > 8 && head / s.order.size < 1.2 && s.capacityLeft < 14) return null; // save room
+    return clampBid(s, cost(s) + Math.max(1, Math.ceil(head * frac)));
   },
 };
-
-export const Ledger = {
-  id: "ledger", name: "LEDGER", color: "#b8860b",
-  tagline: "Prices every unit: only bids where profit/unit clears its bar",
+export const taktikV1Bot = { // older Taktik for the version lab: fixed 45% margin, no late spend-down
+  name: 'Taktik v1', blurb: 'Old version: fixed cost + 45% of headroom, never adapts.',
+  bid(s) { return canCarry(s) ? clampBid(s, cost(s) + Math.max(1, Math.ceil((s.order.ceiling - cost(s)) * 0.45))) : null; },
+};
+export const momentumBot = { // reads revealed history: undercuts the rival's typical winning margin
+  name: 'Momentum', blurb: 'Ledger reader: undercuts the rival’s average winning margin from history.',
   bid(s) {
-    const bar = s.ordersLeft <= 5 ? 0.4 : 1.5; // late duel: any profit beats idle capacity
-    const bid = s.cost + Math.ceil(bar * s.size);
-    if (bid > s.ceiling) return null;
-    // On rich orders it still shades up a little, refusing to leave margin on the table.
-    return clampBid(Math.min(s.ceiling, bid + Math.floor(headroomPerUnit(s))), s);
+    if (!canCarry(s)) return null;
+    const rivalWins = s.history.filter(r => r.winnerSeat === 1 - s.seat && r.bids[1 - s.seat] !== null);
+    if (rivalWins.length < 2) return clampBid(s, cost(s) + Math.max(1, Math.ceil((s.order.ceiling - cost(s)) * 0.35)));
+    const avgMargin = rivalWins.reduce((a, r) => a + (r.bids[1 - s.seat] - r.cost) / r.size, 0) / rivalWins.length;
+    return clampBid(s, cost(s) + Math.max(1, Math.floor(s.order.size * Math.max(0.4, avgMargin - 0.35))));
   },
 };
-
-export const ZufallFix = {
-  id: "zufall-fix", name: "ZUFALL-FIX", color: "#4a6fa5",
-  tagline: "Seeded pseudo-random — same seed, same chaos, every replay",
-  bid(s) {
-    if (s.random() < 0.15) return null;
-    return clampBid(s.cost + 1 + s.random() * Math.max(1, s.ceiling - s.cost - 1), s);
+export const zufallFixBot = { // seeded pseudo-random: same seed + order + seat, same bid, forever
+  name: 'Zufall-fix', blurb: 'Seeded pseudo-random bid in (cost, ceiling] — replayable randomness.',
+  bid(s, ctx) {
+    if (!canCarry(s)) return null;
+    const rnd = mulberry32(hashSeed(`${ctx.seed}|${ctx.leg}|${s.orderIndex}|${s.seat}`));
+    return cost(s) + 1 + Math.floor(rnd() * (s.order.ceiling - cost(s)));
   },
 };
-
-export const REFERENCE_BOTS = [Sprint, Marge, TaktikV1, TaktikV2, Ledger, ZufallFix];
-export const botById = (id) => REFERENCE_BOTS.find((b) => b.id === id) || TaktikV2;
+export const REFERENCE_BOTS = [sprintBot, margeBot, taktikBot, orakelBot, momentumBot, zufallFixBot];
+export const botByName = name => [...REFERENCE_BOTS, taktikV1Bot].find(b => b.name === name);
