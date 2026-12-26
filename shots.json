@@ -1,6 +1,1 @@
-[
-  { "name": "1-arena.png", "query": "?shot=arena&seed=arena-2026&step=47" },
-  { "name": "2-replay.png", "query": "?shot=replay&seed=arena-2026&step=46" },
-  { "name": "3-league.png", "query": "?shot=league&seed=arena-2026" },
-  { "name": "4-version-lab.png", "query": "?shot=compare&seed=arena-2026" }
-]
+[{"name":"1-arena.png","query":"?shot=arena&seed=7&step=16"},{"name":"2-replay.png","query":"?shot=replay&seed=7&step=46"},{"name":"3-leaderboard.png","query":"?shot=leaderboard"},{"name":"4-version-compare.png","query":"?shot=version"}]
